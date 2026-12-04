@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from contextlib import contextmanager, nullcontext
 from dataclasses import dataclass
 from enum import Enum
 import json
@@ -11,6 +12,7 @@ import torch
 from torch import Tensor
 
 from auv_lowlevel.base_controller import sha256_file
+from auv_lowlevel.batch import pc_policy
 from auv_lowlevel.batch.checkpoint import validate_pc_checkpoint_metadata
 from auv_lowlevel.batch.pc_policy import (
     PC_ACTOR_STATE_DIM,
@@ -73,6 +75,43 @@ def precision_mode_spec(mode: PrecisionMode | str) -> PrecisionModeSpec:
     except ValueError as error:
         raise ValueError(f"unknown precision mode: {mode!r}") from error
     return _SPECS[parsed]
+
+
+@contextmanager
+def precision_context(spec: PrecisionModeSpec, device: torch.device):
+    original_matmul = torch.backends.cuda.matmul.allow_tf32
+    original_cudnn = torch.backends.cudnn.allow_tf32
+    original_precision = torch.get_float32_matmul_precision()
+    try:
+        if spec.enable_tf32:
+            torch.backends.cuda.matmul.allow_tf32 = True
+            torch.backends.cudnn.allow_tf32 = True
+            torch.set_float32_matmul_precision("high")
+        if spec.autocast_dtype is None or device.type != "cuda":
+            yield nullcontext()
+        else:
+            with torch.autocast(
+                device_type="cuda", dtype=spec.autocast_dtype, enabled=True
+            ) as autocast_context:
+                yield autocast_context
+    finally:
+        torch.backends.cuda.matmul.allow_tf32 = original_matmul
+        torch.backends.cudnn.allow_tf32 = original_cudnn
+        torch.set_float32_matmul_precision(original_precision)
+
+
+@contextmanager
+def activation_checkpoint_context(enabled: bool):
+    original_history = pc_policy._HISTORY_ENCODER_CHECKPOINT_MIN_TOKENS
+    original_policy = pc_policy._POLICY_CHECKPOINT_MIN_BATCH
+    try:
+        if not enabled:
+            pc_policy._HISTORY_ENCODER_CHECKPOINT_MIN_TOKENS = 10**30
+            pc_policy._POLICY_CHECKPOINT_MIN_BATCH = 10**30
+        yield
+    finally:
+        pc_policy._HISTORY_ENCODER_CHECKPOINT_MIN_TOKENS = original_history
+        pc_policy._POLICY_CHECKPOINT_MIN_BATCH = original_policy
 
 
 def make_precision_batch(
@@ -221,13 +260,15 @@ def load_precision_policy(
 
 
 __all__ = [
-    "PrecisionBatch",
     "LoadedPrecisionPolicy",
+    "PrecisionBatch",
     "PrecisionMode",
     "PrecisionModeSpec",
+    "activation_checkpoint_context",
     "build_precision_policy",
     "infer_pc_policy_dims",
     "load_precision_policy",
     "make_precision_batch",
+    "precision_context",
     "precision_mode_spec",
 ]

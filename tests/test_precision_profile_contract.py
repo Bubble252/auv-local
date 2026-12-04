@@ -98,3 +98,30 @@ def test_load_precision_policy_rejects_missing_checkpoint(tmp_path: Path) -> Non
             checkpoint_path=tmp_path / "missing.pt",
             device=torch.device("cpu"),
         )
+
+
+def test_precision_context_restores_tf32_state() -> None:
+    from auv_lowlevel.batch.precision_profile import precision_context, precision_mode_spec
+
+    original_matmul = torch.backends.cuda.matmul.allow_tf32
+    original_cudnn = torch.backends.cudnn.allow_tf32
+    original_precision = torch.get_float32_matmul_precision()
+    with precision_context(precision_mode_spec("tf32"), torch.device("cpu")):
+        assert torch.backends.cuda.matmul.allow_tf32 is True
+        assert torch.backends.cudnn.allow_tf32 is True
+    assert torch.backends.cuda.matmul.allow_tf32 == original_matmul
+    assert torch.backends.cudnn.allow_tf32 == original_cudnn
+    assert torch.get_float32_matmul_precision() == original_precision
+
+
+def test_activation_checkpoint_context_restores_constants() -> None:
+    from auv_lowlevel.batch import pc_policy
+    from auv_lowlevel.batch.precision_profile import activation_checkpoint_context
+
+    original_history = pc_policy._HISTORY_ENCODER_CHECKPOINT_MIN_TOKENS
+    original_policy = pc_policy._POLICY_CHECKPOINT_MIN_BATCH
+    with activation_checkpoint_context(False):
+        assert pc_policy._HISTORY_ENCODER_CHECKPOINT_MIN_TOKENS > 10**18
+        assert pc_policy._POLICY_CHECKPOINT_MIN_BATCH > 10**18
+    assert pc_policy._HISTORY_ENCODER_CHECKPOINT_MIN_TOKENS == original_history
+    assert pc_policy._POLICY_CHECKPOINT_MIN_BATCH == original_policy
