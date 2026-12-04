@@ -67,3 +67,11 @@ def test_precision_benchmark_rejects_nonpositive_repeats() -> None:
             repeats=0,
             activation_checkpoint=True,
         )
+
+
+def test_bounded_cosine_stays_in_valid_range() -> None:
+    from auv_lowlevel.batch.precision_profile import _bounded_cosine
+
+    assert _bounded_cosine(1.0001) == 1.0
+    assert _bounded_cosine(-1.0001) == -1.0
+    assert _bounded_cosine(0.25) == 0.25

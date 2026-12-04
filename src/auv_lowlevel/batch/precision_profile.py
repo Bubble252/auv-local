@@ -264,6 +264,10 @@ def _flat_parameters(policy: torch.nn.Module) -> Tensor:
     return torch.cat([parameter.detach().reshape(-1) for parameter in policy.parameters()])
 
 
+def _bounded_cosine(value: float) -> float:
+    return max(-1.0, min(1.0, float(value)))
+
+
 def run_precision_benchmark(
     *,
     policy: torch.nn.Module,
@@ -326,11 +330,13 @@ def run_precision_benchmark(
                 last_losses = (float(actor_loss.detach()), float(critic_loss.detach()))
 
     updated_parameters = _flat_parameters(policy).cpu()
-    update_cosine = torch.nn.functional.cosine_similarity(
-        original_parameters.cpu().reshape(1, -1),
-        updated_parameters.reshape(1, -1),
-        dim=1,
-    ).item()
+    update_cosine = _bounded_cosine(
+        torch.nn.functional.cosine_similarity(
+            original_parameters.cpu().reshape(1, -1),
+            updated_parameters.reshape(1, -1),
+            dim=1,
+        ).item()
+    )
     ordered = sorted(elapsed_ms)
     p95_index = min(len(ordered) - 1, math.ceil(0.95 * len(ordered)) - 1)
     finite = all(math.isfinite(value) for value in (*last_losses, update_cosine))
