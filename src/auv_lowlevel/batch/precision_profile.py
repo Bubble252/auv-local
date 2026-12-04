@@ -2,13 +2,13 @@
 
 from __future__ import annotations
 
-from contextlib import contextmanager, nullcontext
-from dataclasses import dataclass
-from enum import Enum
 import json
 import math
 import statistics
 import time
+from contextlib import contextmanager, nullcontext
+from dataclasses import dataclass
+from enum import Enum
 from pathlib import Path
 
 import torch
@@ -63,12 +63,8 @@ class LoadedPrecisionPolicy:
 _SPECS = {
     PrecisionMode.FP32: PrecisionModeSpec(PrecisionMode.FP32, False, None, False),
     PrecisionMode.TF32: PrecisionModeSpec(PrecisionMode.TF32, True, None, False),
-    PrecisionMode.BF16: PrecisionModeSpec(
-        PrecisionMode.BF16, False, torch.bfloat16, False
-    ),
-    PrecisionMode.FP16: PrecisionModeSpec(
-        PrecisionMode.FP16, False, torch.float16, True
-    ),
+    PrecisionMode.BF16: PrecisionModeSpec(PrecisionMode.BF16, False, torch.bfloat16, False),
+    PrecisionMode.FP16: PrecisionModeSpec(PrecisionMode.FP16, False, torch.float16, True),
 }
 
 
@@ -93,9 +89,7 @@ def precision_context(spec: PrecisionModeSpec, device: torch.device):
         if spec.autocast_dtype is None or device.type != "cuda":
             yield nullcontext()
         else:
-            yield torch.autocast(
-                device_type="cuda", dtype=spec.autocast_dtype, enabled=True
-            )
+            yield torch.autocast(device_type="cuda", dtype=spec.autocast_dtype, enabled=True)
     finally:
         torch.backends.cuda.matmul.allow_tf32 = original_matmul
         torch.backends.cudnn.allow_tf32 = original_cudnn
@@ -150,9 +144,7 @@ def infer_pc_policy_dims(training_config_path: Path) -> tuple[int, int, int]:
     actor_layout = PCPolicyLayout(
         state_dim=PC_ACTOR_STATE_DIM,
         path_dim=int(pc["path_dim"]),
-        current_dim=(
-            PC_SIDE_CHANNEL_DIM if bool(pc["actor_current_encoder_enabled"]) else 0
-        ),
+        current_dim=(PC_SIDE_CHANNEL_DIM if bool(pc["actor_current_encoder_enabled"]) else 0),
         short_window=int(history["short_window"]),
         long_window=int(history["long_window"]),
         command_dim=int(pc["actor_command_dim"]),
@@ -170,16 +162,12 @@ def infer_pc_policy_dims(training_config_path: Path) -> tuple[int, int, int]:
 
 def _load_config_payload(training_config_path: Path) -> dict:
     payload = json.loads(training_config_path.read_text(encoding="utf-8"))
-    if not isinstance(payload.get("pc"), dict) or not isinstance(
-        payload.get("history"), dict
-    ):
+    if not isinstance(payload.get("pc"), dict) or not isinstance(payload.get("history"), dict):
         raise ValueError("precision profiling requires a PC config with history")
     return payload
 
 
-def build_precision_policy(
-    training_config_path: Path, *, device: torch.device
-) -> PCActorCritic:
+def build_precision_policy(training_config_path: Path, *, device: torch.device) -> PCActorCritic:
     payload = _load_config_payload(training_config_path)
     actor_dim, critic_dim, action_dim = infer_pc_policy_dims(training_config_path)
     pc = payload["pc"]
@@ -244,6 +232,21 @@ def load_precision_policy(
         expected_critic_observation_dim=critic_dim,
         expected_schema_hash=pc_schema_hash(),
     )
+    if metadata is None:
+        raise ValueError("checkpoint has no PC metadata")
+    if metadata["training_config_sha256"] != sha256_file(training_config_path):
+        raise ValueError("checkpoint training-config hash does not match config")
+    policy = build_precision_policy(training_config_path, device=device)
+    policy.load_state_dict(checkpoint["model_state_dict"], strict=True)
+    policy.eval()
+    return LoadedPrecisionPolicy(
+        policy=policy,
+        metadata=metadata,
+        actor_obs_dim=actor_dim,
+        critic_obs_dim=critic_dim,
+        action_dim=action_dim,
+        checkpoint_sha256=sha256_file(checkpoint_path),
+    )
 
 
 def _flat_parameters(policy: torch.nn.Module) -> Tensor:
@@ -262,9 +265,7 @@ def run_precision_benchmark(
 ) -> dict:
     if warmup < 0 or repeats <= 0:
         raise ValueError("warmup must be nonnegative and repeats must be positive")
-    initial_state = {
-        key: value.detach().clone() for key, value in policy.state_dict().items()
-    }
+    initial_state = {key: value.detach().clone() for key, value in policy.state_dict().items()}
     original_parameters = _flat_parameters(policy).clone()
     elapsed_ms: list[float] = []
     last_losses = (math.nan, math.nan)
@@ -333,21 +334,6 @@ def run_precision_benchmark(
         "critic_loss": last_losses[1],
         "update_cosine": update_cosine,
     }
-    if metadata is None:
-        raise ValueError("checkpoint has no PC metadata")
-    if metadata["training_config_sha256"] != sha256_file(training_config_path):
-        raise ValueError("checkpoint training-config hash does not match config")
-    policy = build_precision_policy(training_config_path, device=device)
-    policy.load_state_dict(checkpoint["model_state_dict"], strict=True)
-    policy.eval()
-    return LoadedPrecisionPolicy(
-        policy=policy,
-        metadata=metadata,
-        actor_obs_dim=actor_dim,
-        critic_obs_dim=critic_dim,
-        action_dim=action_dim,
-        checkpoint_sha256=sha256_file(checkpoint_path),
-    )
 
 
 __all__ = [

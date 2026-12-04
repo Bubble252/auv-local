@@ -24,9 +24,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--training-config", type=Path, required=True)
     parser.add_argument("--checkpoint", type=Path, required=True)
-    parser.add_argument(
-        "--mode", choices=[mode.value for mode in PrecisionMode], required=True
-    )
+    parser.add_argument("--mode", choices=[mode.value for mode in PrecisionMode], required=True)
     parser.add_argument("--device", default="cuda:0")
     parser.add_argument("--batch-size", type=int, default=49152)
     parser.add_argument("--warmup", type=int, default=1)
@@ -41,9 +39,7 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def _environment_payload(
-    args: argparse.Namespace, device: torch.device
-) -> dict[str, object]:
+def _environment_payload(args: argparse.Namespace, device: torch.device) -> dict[str, object]:
     gpu_name = None
     if device.type == "cuda":
         gpu_name = torch.cuda.get_device_name(device)
@@ -121,8 +117,7 @@ def main(argv: list[str] | None = None) -> int:
         json.dumps(result, indent=2, sort_keys=True) + "\n", encoding="utf-8"
     )
     (args.output / "environment.json").write_text(
-        json.dumps(_environment_payload(args, device), indent=2, sort_keys=True)
-        + "\n",
+        json.dumps(_environment_payload(args, device), indent=2, sort_keys=True) + "\n",
         encoding="utf-8",
     )
     (args.output / "command.txt").write_text(

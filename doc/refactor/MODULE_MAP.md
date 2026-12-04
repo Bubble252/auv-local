@@ -59,6 +59,8 @@
 | `scripts/check_goal173_protocol.py` | Goal173 预注册协议检查 | 不改 Gate 阈值或 split | `main` | `tests/test_goal173_protocol.py` | protocol | 无 |
 | `scripts/audit_goal173_artifacts.py` | Goal173 artifact 审计 | 不清理或重写 artifact | `main` | `tests/test_goal173_artifact_audit.py` | protocol | 无 |
 | `scripts/run_pc_standing_eval_suite.py` | standing evaluation matrix 调度；相对路径统一走显式 root helper | 不修改评价 cell 定义 | `main` | `tests/test_pc_standing_eval_runner.py` | evaluation | 存量文件长度 |
+| `scripts/profile_pc_ppo_precision.py` | 单模式 PC PPO 精度与更新性能 CLI | 不训练环境或修改 checkpoint | `build_parser`, `main` | `tests/test_precision_profile_cli.py` | lowlevel | 无 |
+| `scripts/run_pc_ppo_precision_matrix.py` | 多 GPU 并行精度矩阵调度与 GPU provenance | 不定义精度 benchmark | `assign_matrix_gpus`, `build_profile_command`, `main` | `tests/test_precision_profile_matrix.py` | lowlevel | 无 |
 
 ## 2. 边界说明
 

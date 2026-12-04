@@ -6,9 +6,9 @@ import argparse
 import json
 import subprocess
 import sys
+from collections.abc import Sequence
 from datetime import datetime
 from pathlib import Path
-from typing import Sequence
 
 
 def assign_matrix_gpus(mode_count: int, gpu_ids: Sequence[int]) -> list[int]:
@@ -83,9 +83,7 @@ def _gpu_snapshot(path: Path) -> None:
         text=True,
     )
     path.write_text(
-        result.stdout
-        + "\nCOMPUTE_APPS\n"
-        + apps.stdout,
+        result.stdout + "\nCOMPUTE_APPS\n" + apps.stdout,
         encoding="utf-8",
     )
 
