@@ -27,3 +27,47 @@ def test_precision_mode_specs_are_explicit() -> None:
     assert precision_mode_spec("fp16_autocast_scaled").use_grad_scaler is True
     with pytest.raises(ValueError):
         precision_mode_spec("fp8")
+
+
+def test_precision_batch_is_deterministic_and_finite() -> None:
+    from auv_lowlevel.batch.precision_profile import make_precision_batch
+
+    first = make_precision_batch(
+        actor_obs_dim=1217,
+        critic_obs_dim=1126,
+        action_dim=3,
+        batch_size=16,
+        device=torch.device("cpu"),
+        seed=86201,
+    )
+    second = make_precision_batch(
+        actor_obs_dim=1217,
+        critic_obs_dim=1126,
+        action_dim=3,
+        batch_size=16,
+        device=torch.device("cpu"),
+        seed=86201,
+    )
+    assert first.actor_obs.shape == (16, 1217)
+    assert first.critic_obs.shape == (16, 1126)
+    assert first.actor_target.shape == (16, 3)
+    assert first.critic_target.shape == (16, 1)
+    assert torch.equal(first.actor_obs, second.actor_obs)
+    assert torch.equal(first.critic_obs, second.critic_obs)
+    assert all(
+        torch.isfinite(value).all()
+        for value in (
+            first.actor_obs,
+            first.critic_obs,
+            first.actor_target,
+            first.critic_target,
+        )
+    )
+
+
+def test_goal182_fixture_has_exact_policy_dims() -> None:
+    from auv_lowlevel.batch.precision_profile import infer_pc_policy_dims
+
+    assert infer_pc_policy_dims(
+        Path("tests/fixtures/goal196/precision_training_config.json")
+    ) == (1217, 1126, 3)
