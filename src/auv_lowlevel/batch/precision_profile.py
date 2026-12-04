@@ -224,13 +224,23 @@ def load_precision_policy(
 ) -> LoadedPrecisionPolicy:
     if not checkpoint_path.is_file():
         raise FileNotFoundError(f"checkpoint not found: {checkpoint_path}")
+    payload = _load_config_payload(training_config_path)
+    pc = payload["pc"]
     actor_dim, critic_dim, action_dim = infer_pc_policy_dims(training_config_path)
     checkpoint = torch.load(checkpoint_path, map_location="cpu", weights_only=False)
     metadata = validate_pc_checkpoint_metadata(
         checkpoint,
         expected_actor_observation_dim=actor_dim,
         expected_critic_observation_dim=critic_dim,
-        expected_schema_hash=pc_schema_hash(),
+        expected_schema_hash=pc_schema_hash(
+            path_dim=int(pc["path_dim"]),
+            critic_path_dim=int(pc["critic_path_dim"]),
+            dade_history_mode=str(pc["dade_history_mode"]),
+            actor_command_dim=int(pc["actor_command_dim"]),
+            critic_command_dim=int(pc["critic_command_dim"]),
+            history_path_dim=int(pc.get("history_path_dim", pc["path_dim"])),
+            actor_current_encoder_enabled=bool(pc["actor_current_encoder_enabled"]),
+        ),
     )
     if metadata is None:
         raise ValueError("checkpoint has no PC metadata")
