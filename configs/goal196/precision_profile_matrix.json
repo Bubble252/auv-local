@@ -1,0 +1,26 @@
+{
+  "schema_version": "auv_goal196_precision_profile_matrix.v1",
+  "base_commit": "c186c749538f74a598a1ed6712e2bd3b054e99ca",
+  "modes": [
+    {
+      "name": "fp32_baseline",
+      "gpu": null,
+      "activation_checkpoint": true
+    },
+    {
+      "name": "tf32",
+      "gpu": null,
+      "activation_checkpoint": true
+    },
+    {
+      "name": "bf16_autocast",
+      "gpu": null,
+      "activation_checkpoint": true
+    },
+    {
+      "name": "fp16_autocast_scaled",
+      "gpu": null,
+      "activation_checkpoint": true
+    }
+  ]
+}
