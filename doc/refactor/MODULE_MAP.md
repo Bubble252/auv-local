@@ -61,6 +61,7 @@
 | `scripts/run_pc_standing_eval_suite.py` | standing evaluation matrix 调度；相对路径统一走显式 root helper | 不修改评价 cell 定义 | `main` | `tests/test_pc_standing_eval_runner.py` | evaluation | 存量文件长度 |
 | `scripts/profile_pc_ppo_precision.py` | 单模式 PC PPO 精度与更新性能 CLI | 不训练环境或修改 checkpoint | `build_parser`, `main` | `tests/test_precision_profile_cli.py` | lowlevel | 无 |
 | `scripts/run_pc_ppo_precision_matrix.py` | 多 GPU 并行精度矩阵调度与 GPU provenance | 不定义精度 benchmark | `assign_matrix_gpus`, `build_profile_command`, `main` | `tests/test_precision_profile_matrix.py` | lowlevel | 无 |
+| `scripts/wait_pc_ppo_precision_gpus.py` | 等待足够空闲 GPU 后启动精度矩阵 | 不杀进程、不修改矩阵语义 | `GpuState`, `select_idle_gpus`, `build_matrix_command`, `main` | `tests/test_precision_profile_wait_queue.py` | lowlevel | 无 |
 
 ## 2. 边界说明
 
