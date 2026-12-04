@@ -49,3 +49,22 @@ def test_matrix_command_uses_selected_gpu_ids() -> None:
     )
     assert command[command.index("--gpu-ids") + 1] == "2,3,5,6"
     assert command[command.index("--batch-size") + 1] == "49152"
+
+
+def test_single_mode_command_uses_selected_gpu() -> None:
+    module = _load_queue()
+    command = module.build_single_mode_command(
+        python="/venv/python",
+        profile_script=Path("profile.py"),
+        training_config=Path("config.json"),
+        checkpoint=Path("model.pt"),
+        mode="bf16_autocast",
+        device="cuda:6",
+        batch_size=49152,
+        warmup=1,
+        repeats=5,
+        output=Path("runs/bf16_autocast"),
+    )
+    assert command[command.index("--mode") + 1] == "bf16_autocast"
+    assert command[command.index("--device") + 1] == "cuda:6"
+    assert command[command.index("--output") + 1] == "runs/bf16_autocast"

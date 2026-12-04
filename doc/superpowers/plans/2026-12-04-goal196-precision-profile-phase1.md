@@ -17,7 +17,7 @@ Phase 1 哪些模式通过硬门；Phase 1 完成后按冻结规则自动编写�
 
 - 功能基准 commit 固定为 `f9be1259d94387a9a0ee71569a30dbe9671c7c71`。
 - 四种模式全部运行：`fp32_baseline`、`tf32`、`bf16_autocast`、`fp16_autocast_scaled`。
-- 四个初始模式使用不同 GPU 并行运行。
+- 任意一张 GPU 完全空闲后，四个模式在该 GPU 顺序运行。
 - Phase 1 硬门：无 NaN/Inf、无梯度溢出、单次更新至少快 20%、GPU reserved 不增加。
 - 数值差异全部记录，本轮不设硬数值阈值。
 - checkpoint 开关只对最佳精度模式测试。
