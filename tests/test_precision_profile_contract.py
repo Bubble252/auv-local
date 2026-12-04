@@ -71,3 +71,30 @@ def test_goal182_fixture_has_exact_policy_dims() -> None:
     assert infer_pc_policy_dims(
         Path("tests/fixtures/goal196/precision_training_config.json")
     ) == (1217, 1126, 3)
+
+
+def test_build_precision_policy_matches_goal182_fixture() -> None:
+    from auv_lowlevel.batch.precision_profile import build_precision_policy
+
+    policy = build_precision_policy(
+        Path("tests/fixtures/goal196/precision_training_config.json"),
+        device=torch.device("cpu"),
+    )
+    assert policy.actor_layout.flat_dim == 1217
+    assert policy.critic_layout.flat_dim == 1126
+    assert policy.num_actions == 3
+    assert policy.actor_dade is not None
+    assert policy.critic_dade is not None
+
+
+def test_load_precision_policy_rejects_missing_checkpoint(tmp_path: Path) -> None:
+    from auv_lowlevel.batch.precision_profile import load_precision_policy
+
+    with pytest.raises(FileNotFoundError):
+        load_precision_policy(
+            training_config_path=Path(
+                "tests/fixtures/goal196/precision_training_config.json"
+            ),
+            checkpoint_path=tmp_path / "missing.pt",
+            device=torch.device("cpu"),
+        )
