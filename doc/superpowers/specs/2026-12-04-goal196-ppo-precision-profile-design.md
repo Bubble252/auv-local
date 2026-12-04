@@ -100,15 +100,16 @@ checkpoint 读取逻辑，但不修改共享训练入口。
 
 ```yaml
 goal_id: Goal196
-branch: experiment/goal196-precision-profile
-base_commit: c186c749538f74a598a1ed6712e2bd3b054e99ca
+branch: experiment/goal196-precision-profile-v2
+base_commit: f9be1259d94387a9a0ee71569a30dbe9671c7c71
 base_subject: "fix(goal175): keep A1 pressure configs from curriculum override"
-local_worktree: /home/bubble/水下机器人/settled_局部规划器_反应式/.worktrees/goal196-precision-profile-20261204
+local_worktree: /home/bubble/水下机器人/settled_局部规划器_反应式/.worktrees/goal196-precision-profile-f9be-20261205
 remote_worktree: /data/yhx/underwater-robotics/worktrees/auv-local/goal196/20261204-goal196-precision-profile-<short-sha>
 remote_runs: /data/yhx/underwater-robotics/runs/auv-local/goal196/20261204-goal196-precision-profile-<short-sha>
 ```
 
-使用 base commit `c186c74` 是为了与产生 33.06 秒学习时间日志的 Goal182 快照保持一致。
+原记录 `c186c74` 不支持 checkpoint 中的 `critic_path_*` 和实际配置字段，已被证明是旧快照。
+功能基线修正为首次正式提交实际 Goal182 功能的 `f9be125`。
 
 ## 6. 参考资产
 
@@ -346,7 +347,7 @@ research/...
 
 ```text
 /home/bubble/水下机器人/settled_局部规划器_反应式/
-  .worktrees/goal196-precision-profile-20261204/
+  .worktrees/goal196-precision-profile-f9be-20261205/
 ```
 
 服务器：
@@ -418,15 +419,16 @@ git diff --check
 ## 15. 当前决定
 
 - 已选择方案 A：独立 profiling harness；
-- base commit 固定为 `c186c74`；
+- base commit 固定为 `f9be125`；
 - 新 worktree 已创建，状态干净；
 - 当前阶段只写设计，不实现、不启动实验；
 - 下一步是用户批准本设计，之后才写执行计划并实现最小微基准。
 
 ## 16. 逐项决策记录
 
-- [x] D1 基准代码快照：`c186c749538f74a598a1ed6712e2bd3b054e99ca`。
-  用户于 2026-12-04 确认选择 A，使用产生 Goal182 33.06 秒学习日志的代码快照。
+- [x] D1 功能基线修正：`f9be1259d94387a9a0ee71569a30dbe9671c7c71`。
+  原 `c186c74` 不能加载真实 checkpoint；用户批准保留旧 worktree，并在 `f9be125`
+  新 worktree 继续。
 - [x] D2 精度对照范围：FP32、TF32、BF16、FP16 四模式全部运行。
   用户于 2026-12-04 确认选择 B。FP16 必须使用 autocast + GradScaler，并单独判定数值稳定性。
 - [x] D3 Phase 1 微基准是否自动进入 Phase 2：满足硬门后自动进入。
@@ -448,4 +450,4 @@ git diff --check
   卡间差异与并发干扰必须写入结果限制。
 - [x] D10 commit / push 权限：只提交并 push 新分支，不改、不 push `main`。
   用户于 2026-12-04 确认选择 B。允许的新分支为
-  `experiment/goal196-precision-profile`；服务器只接收同名新分支。
+  `experiment/goal196-precision-profile-v2`；旧 `-v1` 分支保留，服务器只接收同名新分支。

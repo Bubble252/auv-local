@@ -1,6 +1,6 @@
 {
   "schema_version": "auv_goal196_precision_profile_matrix.v1",
-  "base_commit": "c186c749538f74a598a1ed6712e2bd3b054e99ca",
+  "base_commit": "f9be1259d94387a9a0ee71569a30dbe9671c7c71",
   "modes": [
     {
       "name": "fp32_baseline",

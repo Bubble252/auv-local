@@ -15,14 +15,14 @@ Phase 1 哪些模式通过硬门；Phase 1 完成后按冻结规则自动编写�
 
 ## Global Constraints
 
-- 基准 commit 固定为 `c186c749538f74a598a1ed6712e2bd3b054e99ca`。
+- 功能基准 commit 固定为 `f9be1259d94387a9a0ee71569a30dbe9671c7c71`。
 - 四种模式全部运行：`fp32_baseline`、`tf32`、`bf16_autocast`、`fp16_autocast_scaled`。
 - 四个初始模式使用不同 GPU 并行运行。
 - Phase 1 硬门：无 NaN/Inf、无梯度溢出、单次更新至少快 20%、GPU reserved 不增加。
 - 数值差异全部记录，本轮不设硬数值阈值。
 - checkpoint 开关只对最佳精度模式测试。
 - 不修改已有正式配置、checkpoint、artifacts 或 `main`。
-- 只提交并 push `experiment/goal196-precision-profile` 新分支。
+- 只提交并 push `experiment/goal196-precision-profile-v2` 新分支。
 - 不做 Phase 2 端到端训练、100-iteration screen 或正式实验。
 
 ## Review Focus
@@ -713,8 +713,8 @@ git commit -m "test(goal196): record phase1 precision profile"
 - [ ] **Step 8: push 新分支**
 
 ```bash
-git push origin experiment/goal196-precision-profile
-git push server experiment/goal196-precision-profile
+git push origin experiment/goal196-precision-profile-v2
+git push server experiment/goal196-precision-profile-v2
 ```
 
 Expected: `origin` 和 `server` 均创建同名新分支；`main` 不变。

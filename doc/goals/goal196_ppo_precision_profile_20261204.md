@@ -43,7 +43,7 @@ checkpoint 的速度、显存和数值风险。现有代码、配置、checkpoin
 ## 参照资产
 
 ```text
-base commit: c186c749538f74a598a1ed6712e2bd3b054e99ca
+base commit: f9be1259d94387a9a0ee71569a30dbe9671c7c71
 checkpoint: /data/yhx/underwater-robotics/runs/auv-local/goal182/
   20261116-ppo-c186c74/ppo/finetune_5d_m_fixednorm_lr1e5_c3_s86201_600it/final.pt
 checkpoint sha256: 2aead4c87d11e1afed42bec442b2913ba4cc35fcf905470eb08e5440647cbe77
@@ -51,7 +51,8 @@ checkpoint sha256: 2aead4c87d11e1afed42bec442b2913ba4cc35fcf905470eb08e5440647cb
 
 ## 已定夺
 
-- [x] D1 基准快照为 `c186c74`。
+- [x] D1 功能基线修正为 `f9be125`。原记录 `c186c74` 无法加载实际 checkpoint；
+  `f9be125` 是训练时未提交功能首次正式提交的快照。
 - [x] D2 四种精度模式全部运行。
 - [x] D3 Phase 1 硬门通过后进入 Phase 2。
 - [x] D4 数值硬门只要求无 NaN/Inf、无梯度溢出；差异记录后人工判断。
@@ -60,7 +61,7 @@ checkpoint sha256: 2aead4c87d11e1afed42bec442b2913ba4cc35fcf905470eb08e5440647cb
 - [x] D7 性能门槛通过后自动运行 100-iteration 稳定性测试。
 - [x] D8 基准保留诊断，最佳方案做诊断开关 A/B。
 - [x] D9 四模式使用不同 GPU 并行。
-- [x] D10 只提交并 push `experiment/goal196-precision-profile`。
+- [x] D10 只提交并 push `experiment/goal196-precision-profile-v2`；旧 `-v1` 分支保留。
 
 ## Phase 1 文件
 
