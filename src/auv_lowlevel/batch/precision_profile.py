@@ -6,6 +6,9 @@ from contextlib import contextmanager, nullcontext
 from dataclasses import dataclass
 from enum import Enum
 import json
+import math
+import statistics
+import time
 from pathlib import Path
 
 import torch
@@ -90,10 +93,9 @@ def precision_context(spec: PrecisionModeSpec, device: torch.device):
         if spec.autocast_dtype is None or device.type != "cuda":
             yield nullcontext()
         else:
-            with torch.autocast(
+            yield torch.autocast(
                 device_type="cuda", dtype=spec.autocast_dtype, enabled=True
-            ) as autocast_context:
-                yield autocast_context
+            )
     finally:
         torch.backends.cuda.matmul.allow_tf32 = original_matmul
         torch.backends.cudnn.allow_tf32 = original_cudnn
@@ -242,6 +244,95 @@ def load_precision_policy(
         expected_critic_observation_dim=critic_dim,
         expected_schema_hash=pc_schema_hash(),
     )
+
+
+def _flat_parameters(policy: torch.nn.Module) -> Tensor:
+    return torch.cat([parameter.detach().reshape(-1) for parameter in policy.parameters()])
+
+
+def run_precision_benchmark(
+    *,
+    policy: torch.nn.Module,
+    batch: PrecisionBatch,
+    spec: PrecisionModeSpec,
+    device: torch.device,
+    warmup: int,
+    repeats: int,
+    activation_checkpoint: bool,
+) -> dict:
+    if warmup < 0 or repeats <= 0:
+        raise ValueError("warmup must be nonnegative and repeats must be positive")
+    initial_state = {
+        key: value.detach().clone() for key, value in policy.state_dict().items()
+    }
+    original_parameters = _flat_parameters(policy).clone()
+    elapsed_ms: list[float] = []
+    last_losses = (math.nan, math.nan)
+    peak_allocated = 0.0
+    peak_reserved = 0.0
+
+    def synchronize() -> None:
+        if device.type == "cuda":
+            torch.cuda.synchronize(device)
+
+    with activation_checkpoint_context(activation_checkpoint):
+        with precision_context(spec, device) as autocast_context:
+            for run_index in range(warmup + repeats):
+                policy.load_state_dict(initial_state)
+                policy.train()
+                optimizer = torch.optim.Adam(policy.parameters(), lr=1.0e-5)
+                scaler = torch.amp.GradScaler(
+                    "cuda", enabled=spec.use_grad_scaler and device.type == "cuda"
+                )
+                if device.type == "cuda":
+                    torch.cuda.reset_peak_memory_stats(device)
+                synchronize()
+                started = time.perf_counter()
+                with autocast_context:
+                    predicted_action = policy.act_inference(batch.actor_obs)
+                    predicted_value = policy.evaluate(batch.critic_obs)
+                    actor_loss = (predicted_action - batch.actor_target).pow(2).mean()
+                    critic_loss = (predicted_value - batch.critic_target).pow(2).mean()
+                    loss = actor_loss + critic_loss
+                optimizer.zero_grad(set_to_none=True)
+                scaler.scale(loss).backward()
+                scaler.step(optimizer)
+                scaler.update()
+                synchronize()
+                duration_ms = 1000.0 * (time.perf_counter() - started)
+                if run_index >= warmup:
+                    elapsed_ms.append(duration_ms)
+                if device.type == "cuda":
+                    peak_allocated = max(
+                        peak_allocated,
+                        torch.cuda.max_memory_allocated(device) / 1024**2,
+                    )
+                    peak_reserved = max(
+                        peak_reserved,
+                        torch.cuda.max_memory_reserved(device) / 1024**2,
+                    )
+                last_losses = (float(actor_loss.detach()), float(critic_loss.detach()))
+
+    updated_parameters = _flat_parameters(policy).cpu()
+    update_cosine = torch.nn.functional.cosine_similarity(
+        original_parameters.cpu().reshape(1, -1),
+        updated_parameters.reshape(1, -1),
+        dim=1,
+    ).item()
+    ordered = sorted(elapsed_ms)
+    p95_index = min(len(ordered) - 1, math.ceil(0.95 * len(ordered)) - 1)
+    finite = all(math.isfinite(value) for value in (*last_losses, update_cosine))
+    return {
+        "mode": spec.mode.value,
+        "median_ms": statistics.median(elapsed_ms),
+        "p95_ms": ordered[p95_index],
+        "peak_allocated_mib": peak_allocated,
+        "peak_reserved_mib": peak_reserved,
+        "finite": finite,
+        "actor_loss": last_losses[0],
+        "critic_loss": last_losses[1],
+        "update_cosine": update_cosine,
+    }
     if metadata is None:
         raise ValueError("checkpoint has no PC metadata")
     if metadata["training_config_sha256"] != sha256_file(training_config_path):
@@ -271,4 +362,5 @@ __all__ = [
     "make_precision_batch",
     "precision_context",
     "precision_mode_spec",
+    "run_precision_benchmark",
 ]
