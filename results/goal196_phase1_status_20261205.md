@@ -37,6 +37,21 @@ Phase 1 要求四个精度模式在四张不同 GPU 上并行运行。检查时�
 - 因共享负载造成性能计时失真；
 - 在资源不足时产生伪 OOM 结论。
 
+## 等待队列
+
+已部署后台等待队列：
+
+```text
+server PID: 3162340
+status: /data/yhx/underwater-robotics/runs/auv-local/goal196/
+  20261205-goal196-precision-profile-6fcb17e/phase1_wait_queue/queue_status.json
+log: /data/yhx/underwater-robotics/runs/auv-local/goal196/
+  20261205-goal196-precision-profile-6fcb17e/phase1_wait_queue/queue_console.log
+```
+
+队列每 60 秒检查一次，只选择四张无 compute process 且空闲显存至少 22 GB 的 GPU。
+满足条件后自动启动四模式矩阵；最长等待 24 小时。
+
 ## 下一步
 
 待至少四张 GPU 空闲后启动：
