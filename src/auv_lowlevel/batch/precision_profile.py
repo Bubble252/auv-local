@@ -198,6 +198,7 @@ def build_precision_policy(training_config_path: Path, *, device: torch.device) 
         critic_command_dim=int(pc["critic_command_dim"]),
         history_path_dim=int(pc.get("history_path_dim", pc["path_dim"])),
         path_dim=int(pc["path_dim"]),
+        bc_path_dim=int(pc["bc_path_dim"]),
         critic_path_dim=int(pc["critic_path_dim"]),
         critic_path_encoder_hidden_dims=tuple(pc["critic_path_encoder_hidden_dims"]),
         critic_path_encoder_alpha=float(pc["critic_path_encoder_alpha"]),
