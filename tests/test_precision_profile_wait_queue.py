@@ -33,6 +33,18 @@ def test_select_idle_gpus_excludes_busy_and_low_memory() -> None:
         module.select_idle_gpus(rows, {"GPU-0", "GPU-1"}, count=4, min_free_mib=22_000)
 
 
+def test_select_idle_gpus_can_allow_shared_busy_gpu() -> None:
+    module = _load_queue()
+    rows = [module.GpuState(6, "GPU-6", 20_500)]
+    assert module.select_idle_gpus(
+        rows,
+        {"GPU-6"},
+        count=1,
+        min_free_mib=20_000,
+        allow_shared=True,
+    ) == [6]
+
+
 def test_matrix_command_uses_selected_gpu_ids() -> None:
     module = _load_queue()
     command = module.build_matrix_command(

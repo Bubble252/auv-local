@@ -25,9 +25,12 @@ def select_idle_gpus(
     *,
     count: int,
     min_free_mib: int,
+    allow_shared: bool = False,
 ) -> list[int]:
     selected = [
-        row.index for row in rows if row.uuid not in busy_uuids and row.free_mib >= min_free_mib
+        row.index
+        for row in rows
+        if (allow_shared or row.uuid not in busy_uuids) and row.free_mib >= min_free_mib
     ][:count]
     if len(selected) < count:
         raise ValueError(f"need {count} idle GPUs, found {len(selected)}")
@@ -147,6 +150,7 @@ def _parse_args() -> argparse.Namespace:
     parser.add_argument("--output-root", type=Path, required=True)
     parser.add_argument("--min-free-mib", type=int, default=22_000)
     parser.add_argument("--gpu-count", type=int, default=1)
+    parser.add_argument("--allow-shared", action="store_true")
     parser.add_argument("--poll-seconds", type=int, default=60)
     parser.add_argument("--timeout-hours", type=float, default=24.0)
     return parser.parse_args()
@@ -167,6 +171,7 @@ def main() -> int:
             "gpus": [row.__dict__ for row in rows],
             "busy_uuids": sorted(busy),
             "min_free_mib": args.min_free_mib,
+            "allow_shared": args.allow_shared,
             "state": "WAITING",
         }
         try:
@@ -175,6 +180,7 @@ def main() -> int:
                 busy,
                 count=args.gpu_count,
                 min_free_mib=args.min_free_mib,
+                allow_shared=args.allow_shared,
             )
         except ValueError as error:
             status["reason"] = str(error)

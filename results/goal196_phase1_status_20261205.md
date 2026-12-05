@@ -28,8 +28,8 @@ finite: true
 
 ## 当前阻塞
 
-Phase 1 修订为：任意一张 GPU 完全空闲后，四个精度模式在该 GPU 顺序运行。检查时没有
-`memory.free >= 22 GB` 且无其他 compute process 的 GPU。
+Phase 1 修订为：允许同卡已有少量进程；任意一张 GPU 有至少 20,000 MiB 空闲后，四个
+精度模式在该 GPU 顺序运行。
 
 因此没有启动全量 batch 49,152 的四卡矩阵，避免：
 
@@ -49,8 +49,8 @@ log: /data/yhx/underwater-robotics/runs/auv-local/goal196/
   20261205-goal196-precision-profile-6fcb17e/phase1_wait_queue/queue_console.log
 ```
 
-队列每 60 秒检查一次，选择最先满足“无 compute process 且空闲显存至少 22 GB”的一张 GPU。
-满足条件后在同卡顺序运行四个模式；最长等待 24 小时。
+队列每 30 秒检查一次，选择最先满足“空闲显存至少 20,000 MiB”的一张 GPU。允许共享已有
+少量进程；满足条件后在同卡顺序运行四个模式；最长等待 24 小时。
 
 ## 下一步
 

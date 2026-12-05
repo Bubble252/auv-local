@@ -60,7 +60,8 @@ checkpoint sha256: 2aead4c87d11e1afed42bec442b2913ba4cc35fcf905470eb08e5440647cb
 - [x] D6 checkpoint A/B 只测试最佳精度模式。
 - [x] D7 性能门槛通过后自动运行 100-iteration 稳定性测试。
 - [x] D8 基准保留诊断，最佳方案做诊断开关 A/B。
-- [x] D9 任意一张 GPU 最先空闲后，四模式在该卡顺序运行（2026-12-05 修订）。
+- [x] D9 允许共享少量进程；任一张 GPU 有 ≥20,000 MiB 空闲时，四模式在该卡顺序运行
+  （2026-12-05 修订）。
 - [x] D10 只提交并 push `experiment/goal196-precision-profile-v2`；旧 `-v1` 分支保留。
 
 ## Phase 1 文件
