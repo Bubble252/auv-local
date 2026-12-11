@@ -4,6 +4,10 @@
 scope: settled_局部规划器_反应式
 current_goal: Goal178 已完成；A_S150 的闭环改善归因于冻结 BC authority 0.75 -> 1.50，不是 PPO head。Goal179 已写成 DRAFT_FOR_APPROVAL，尚未启动实验。
 next_goal: Goal179 Phase A：固定 BC authority 0.75，只扫 s_head=1/4/8/16 的 eval-only head-only 诊断；随后做 BC/PPO 抵消、reward credit 和 PPO update credit 审计。A–C 未通过前不启动 H0/H1 训练。
+goal196_phase1_status: REVALIDATED / BF16_HARD_GATES_PASS_NUMERIC_REVIEW_PENDING / FP16_INVALID_NUMERIC / TF32_NO_PERF_GAIN
+goal196_phase1_result: results/goal196_phase1_result_revalidated_20261211.md
+goal196_phase1_run: /data/yhx/underwater-robotics/runs/auv-local/goal196/20261211-goal196-precision-profile-d9f05f7/phase1_batch32768
+goal196_phase1_next: 等用户查看并判断 BF16 actor/critic 与 update-direction cosine 差异；接受后再执行预注册 Phase 2；不从 FP16 或 TF32 进入。
 goal175_status: A2_COMPLETE / GATE175_FAIL / VERTICAL_GUARD_FAIL / H175C_NOT_SUPPORTED / HELDOUT_CLOSED
 goal175_result: doc/goals/goal175_result_20261114.md
 goal175_a1_result: doc/goals/goal175_a1_result_20261114.md

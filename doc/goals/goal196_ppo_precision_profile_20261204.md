@@ -10,9 +10,9 @@ repo: settled_局部规划器_反应式
 status: PROTOCOL_LOCKED
 phase: PRECISION_PROFILE
 created: 2026-12-04
-updated: 2026-12-04
+updated: 2026-12-11
 parents: []
-result_doc: null
+result_doc: results/goal196_phase1_result_revalidated_20261211.md
 matrix: configs/goal196/precision_profile_matrix.json
 legacy: false
 ```

@@ -659,7 +659,7 @@ Expected: `summary.json` exists, all finite, no source/config/checkpoint writes.
 
 Expected: `profiler_trace.json` 存在，CPU/CUDA activity 可被 Chrome profiler 打开。
 
-- [ ] **Step 4: 启动四模式并行 Phase 1**
+- [x] **Step 4: 启动四模式 Phase 1**
 
 ```bash
 python scripts/run_pc_ppo_precision_matrix.py \
@@ -675,7 +675,11 @@ python scripts/run_pc_ppo_precision_matrix.py \
 
 Expected: exactly four mode directories, each with `summary.json`, `environment.json` and `command.txt`.
 
-- [ ] **Step 5: 检查 Phase 1 Gate**
+2026-12-11 按 2026-12-05 的 D9 修订用 `wait_pc_ppo_precision_gpus.py` 在单张满足 20,000 MiB
+门槛的共享 GPU 上顺序运行四模式；运行目录和实际返回码见
+`results/goal196_phase1_result_revalidated_20261211.md`。
+
+- [x] **Step 5: 检查 Phase 1 Gate**
 
 对每个模式比较：
 
@@ -686,9 +690,11 @@ Expected: exactly four mode directories, each with `summary.json`, `environment.
 - 参数更新方向 cosine；
 - 实际 TF32 状态。
 
-只有满足“无 NaN/Inf、无梯度溢出、至少快 20%、reserved 不增加”的模式进入 Phase 2。
+复核结果：TF32 数值有限但只快 8.42%，未过速度门；BF16 满足数值、速度和显存硬门；FP16
+六次更新均因非有限梯度被 GradScaler 跳过，标记 `INVALID_NUMERIC`。BF16 的输出/更新差异
+没有自动阈值，按 D4 交给用户看过结果后判断是否接受。没有启动 Phase 2。
 
-- [ ] **Step 6: 写 Phase 1 结果**
+- [x] **Step 6: 写 Phase 1 结果**
 
 创建：
 
@@ -697,17 +703,22 @@ results/goal196_phase1_precision_profile_<date>.md
 research/LEDGER.jsonl
 ```
 
+本次复核文件为 `results/goal196_phase1_result_revalidated_20261211.md`，并已在 `LEDGER.jsonl`
+记录四模式结果与下一步。
+
 记录每模式状态和下一步。若存在多个合格模式，按 median update time、reserved memory、
 数值差异排序，选一个进入 Phase 2。
 
 - [ ] **Step 7: 提交 Phase 1 产物**
 
 ```bash
-git add results/goal196_phase1_precision_profile_<date>.md \
+git add results/goal196_phase1_result_revalidated_20261211.md \
+  doc/goals/goal196_ppo_precision_profile_20261204.md \
+  doc/superpowers/plans/2026-12-04-goal196-precision-profile-phase1.md \
   research/LEDGER.jsonl \
   research/STATE.md
 git diff --cached --check
-git commit -m "test(goal196): record phase1 precision profile"
+git commit -m "test(goal196): record revalidated phase1 precision profile"
 ```
 
 - [ ] **Step 8: push 新分支**
@@ -717,7 +728,7 @@ git push origin experiment/goal196-precision-profile-v2
 git push server experiment/goal196-precision-profile-v2
 ```
 
-Expected: `origin` 和 `server` 均创建同名新分支；`main` 不变。
+Expected: `origin` 和 `server` 上的 `experiment/goal196-precision-profile-v2` 均更新到结果记录提交；`main` 不变。
 
 ## Phase 1 完成条件
 
