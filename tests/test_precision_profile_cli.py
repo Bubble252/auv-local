@@ -1,7 +1,9 @@
 import importlib.util
+from argparse import Namespace
 from pathlib import Path
 
 import pytest
+import torch
 
 
 def _load_cli():
@@ -48,3 +50,23 @@ def test_cli_rejects_unknown_precision_mode() -> None:
                 "out",
             ]
         )
+
+
+def test_environment_manifest_records_mode_and_capture_point(tmp_path: Path) -> None:
+    module = _load_cli()
+    config = tmp_path / "config.json"
+    checkpoint = tmp_path / "checkpoint.pt"
+    config.write_text("{}", encoding="utf-8")
+    checkpoint.write_bytes(b"weights")
+    payload = module._environment_payload(
+        Namespace(
+            mode="tf32",
+            training_config=config,
+            checkpoint=checkpoint,
+        ),
+        torch.device("cpu"),
+    )
+
+    assert payload["mode"] == "tf32"
+    assert payload["precision_state_captured_at"] == "process_start_before_mode_context"
+    assert payload["matmul_allow_tf32"] is torch.backends.cuda.matmul.allow_tf32

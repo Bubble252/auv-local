@@ -114,6 +114,115 @@ def test_precision_context_restores_tf32_state() -> None:
     assert torch.get_float32_matmul_precision() == original_precision
 
 
+def test_benchmark_reports_tf32_settings_while_mode_is_active() -> None:
+    from auv_lowlevel.batch.precision_profile import (
+        build_precision_policy,
+        make_precision_batch,
+        precision_mode_spec,
+        run_precision_benchmark,
+    )
+
+    policy = build_precision_policy(
+        Path("tests/fixtures/goal196/precision_training_config.json"),
+        device=torch.device("cpu"),
+    )
+    batch = make_precision_batch(
+        actor_obs_dim=policy.actor_layout.flat_dim,
+        critic_obs_dim=policy.critic_layout.flat_dim,
+        action_dim=3,
+        batch_size=2,
+        device=torch.device("cpu"),
+        seed=86201,
+    )
+    old_matmul = torch.backends.cuda.matmul.allow_tf32
+    old_cudnn = torch.backends.cudnn.allow_tf32
+    old_precision = torch.get_float32_matmul_precision()
+    try:
+        torch.backends.cuda.matmul.allow_tf32 = False
+        torch.backends.cudnn.allow_tf32 = False
+        torch.set_float32_matmul_precision("highest")
+        result = run_precision_benchmark(
+            policy=policy,
+            batch=batch,
+            spec=precision_mode_spec("tf32"),
+            device=torch.device("cpu"),
+            warmup=0,
+            repeats=1,
+            activation_checkpoint=True,
+        )
+        assert result["precision_state"] == {
+            "matmul_allow_tf32": True,
+            "cudnn_allow_tf32": True,
+            "float32_matmul_precision": "high",
+            "autocast_enabled": False,
+            "autocast_dtype": None,
+            "grad_scaler_enabled": False,
+            "grad_scaler_scale_start": None,
+            "grad_scaler_scale_end": None,
+            "grad_scaler_scale_history": [],
+        }
+        assert torch.backends.cuda.matmul.allow_tf32 is False
+        assert torch.backends.cudnn.allow_tf32 is False
+        assert torch.get_float32_matmul_precision() == "highest"
+    finally:
+        torch.backends.cuda.matmul.allow_tf32 = old_matmul
+        torch.backends.cudnn.allow_tf32 = old_cudnn
+        torch.set_float32_matmul_precision(old_precision)
+
+
+def test_fp32_benchmark_preserves_inherited_precision_settings() -> None:
+    from auv_lowlevel.batch.precision_profile import (
+        make_precision_batch,
+        precision_mode_spec,
+        run_precision_benchmark,
+    )
+
+    class TinyPolicy(torch.nn.Module):
+        def __init__(self) -> None:
+            super().__init__()
+            self.actor = torch.nn.Linear(5, 3)
+            self.critic = torch.nn.Linear(6, 1)
+
+        def act_inference(self, observation: torch.Tensor) -> torch.Tensor:
+            return self.actor(observation)
+
+        def evaluate(self, observation: torch.Tensor) -> torch.Tensor:
+            return self.critic(observation)
+
+    batch = make_precision_batch(
+        actor_obs_dim=5,
+        critic_obs_dim=6,
+        action_dim=3,
+        batch_size=8,
+        device=torch.device("cpu"),
+        seed=7,
+    )
+
+    old_matmul = torch.backends.cuda.matmul.allow_tf32
+    old_cudnn = torch.backends.cudnn.allow_tf32
+    old_precision = torch.get_float32_matmul_precision()
+    try:
+        torch.backends.cuda.matmul.allow_tf32 = True
+        torch.backends.cudnn.allow_tf32 = True
+        torch.set_float32_matmul_precision("high")
+        result = run_precision_benchmark(
+            policy=TinyPolicy(),
+            batch=batch,
+            spec=precision_mode_spec("fp32_baseline"),
+            device=torch.device("cpu"),
+            warmup=0,
+            repeats=1,
+            activation_checkpoint=True,
+        )
+        assert result["precision_state"]["matmul_allow_tf32"] is True
+        assert result["precision_state"]["cudnn_allow_tf32"] is True
+        assert result["precision_state"]["float32_matmul_precision"] == "high"
+    finally:
+        torch.backends.cuda.matmul.allow_tf32 = old_matmul
+        torch.backends.cudnn.allow_tf32 = old_cudnn
+        torch.set_float32_matmul_precision(old_precision)
+
+
 def test_activation_checkpoint_context_restores_constants() -> None:
     from auv_lowlevel.batch import pc_policy
     from auv_lowlevel.batch.precision_profile import activation_checkpoint_context

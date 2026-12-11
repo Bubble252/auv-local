@@ -50,6 +50,8 @@ def _environment_payload(args: argparse.Namespace, device: torch.device) -> dict
         "matmul_allow_tf32": torch.backends.cuda.matmul.allow_tf32,
         "cudnn_allow_tf32": torch.backends.cudnn.allow_tf32,
         "float32_matmul_precision": torch.get_float32_matmul_precision(),
+        "precision_state_captured_at": "process_start_before_mode_context",
+        "mode": args.mode,
         "training_config": str(args.training_config),
         "training_config_sha256": sha256_file(args.training_config),
         "checkpoint": str(args.checkpoint),
@@ -61,6 +63,7 @@ def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     args.output.mkdir(parents=True, exist_ok=True)
     device = torch.device(args.device)
+    environment_payload = _environment_payload(args, device)
     loaded = load_precision_policy(
         training_config_path=args.training_config,
         checkpoint_path=args.checkpoint,
@@ -117,7 +120,7 @@ def main(argv: list[str] | None = None) -> int:
         json.dumps(result, indent=2, sort_keys=True) + "\n", encoding="utf-8"
     )
     (args.output / "environment.json").write_text(
-        json.dumps(_environment_payload(args, device), indent=2, sort_keys=True) + "\n",
+        json.dumps(environment_payload, indent=2, sort_keys=True) + "\n",
         encoding="utf-8",
     )
     (args.output / "command.txt").write_text(
