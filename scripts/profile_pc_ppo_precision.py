@@ -127,7 +127,7 @@ def main(argv: list[str] | None = None) -> int:
         shlex.join([sys.executable, *sys.argv]) + "\n", encoding="utf-8"
     )
     print(json.dumps(result, indent=2, sort_keys=True))
-    return 0
+    return 0 if result.get("finite") is True else 1
 
 
 if __name__ == "__main__":

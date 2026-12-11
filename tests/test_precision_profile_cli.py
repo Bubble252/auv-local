@@ -1,4 +1,5 @@
 import importlib.util
+import json
 from argparse import Namespace
 from pathlib import Path
 
@@ -70,3 +71,45 @@ def test_environment_manifest_records_mode_and_capture_point(tmp_path: Path) -> 
     assert payload["mode"] == "tf32"
     assert payload["precision_state_captured_at"] == "process_start_before_mode_context"
     assert payload["matmul_allow_tf32"] is torch.backends.cuda.matmul.allow_tf32
+
+
+def test_cli_returns_failure_after_writing_nonfinite_summary(monkeypatch, tmp_path: Path) -> None:
+    from types import SimpleNamespace
+
+    module = _load_cli()
+    config = tmp_path / "config.json"
+    checkpoint = tmp_path / "checkpoint.pt"
+    output = tmp_path / "profile"
+    config.write_text("{}", encoding="utf-8")
+    checkpoint.write_bytes(b"weights")
+    monkeypatch.setattr(
+        module,
+        "load_precision_policy",
+        lambda **kwargs: SimpleNamespace(
+            policy=object(), actor_obs_dim=5, critic_obs_dim=6, action_dim=3
+        ),
+    )
+    monkeypatch.setattr(module, "make_precision_batch", lambda **kwargs: object())
+    monkeypatch.setattr(
+        module,
+        "run_precision_benchmark",
+        lambda **kwargs: {"mode": "fp16_autocast_scaled", "finite": False},
+    )
+
+    result = module.main(
+        [
+            "--training-config",
+            str(config),
+            "--checkpoint",
+            str(checkpoint),
+            "--mode",
+            "fp16_autocast_scaled",
+            "--device",
+            "cpu",
+            "--output",
+            str(output),
+        ]
+    )
+
+    assert result == 1
+    assert json.loads((output / "summary.json").read_text(encoding="utf-8"))["finite"] is False

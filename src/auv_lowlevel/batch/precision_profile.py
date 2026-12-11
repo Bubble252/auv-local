@@ -10,6 +10,7 @@ from contextlib import contextmanager, nullcontext
 from dataclasses import dataclass
 from enum import Enum
 from pathlib import Path
+from typing import cast
 
 import torch
 from torch import Tensor
@@ -58,6 +59,20 @@ class LoadedPrecisionPolicy:
     critic_obs_dim: int
     action_dim: int
     checkpoint_sha256: str
+
+
+@dataclass(frozen=True)
+class _UpdateMetrics:
+    actor_output: Tensor
+    critic_value: Tensor
+    actor_loss: float
+    critic_loss: float
+    outputs_finite: bool
+    losses_finite: bool
+    gradients_finite: bool
+    parameters_finite: bool
+    autocast_enabled: bool
+    duration_ms: float
 
 
 _SPECS = {
@@ -148,7 +163,7 @@ def infer_pc_policy_dims(training_config_path: Path) -> tuple[int, int, int]:
         short_window=int(history["short_window"]),
         long_window=int(history["long_window"]),
         command_dim=int(pc["actor_command_dim"]),
-        history_path_dim=int(pc.get("history_path_dim", pc["path_dim"])),
+        history_path_dim=int(pc.get("history_path_dim", pc["path_dim"]) or 0),
     )
     critic_layout = PCPolicyLayout(
         state_dim=PC_CRITIC_STATE_DIM,
@@ -336,7 +351,7 @@ def _update_once(
     scaler: torch.amp.GradScaler,
     autocast_context,
     device: torch.device,
-) -> tuple[dict[str, object], float | None, float | None]:
+) -> tuple[_UpdateMetrics, float | None, bool]:
     def synchronize() -> None:
         if device.type == "cuda":
             torch.cuda.synchronize(device)
@@ -344,9 +359,10 @@ def _update_once(
     optimizer.zero_grad(set_to_none=True)
     synchronize()
     started = time.perf_counter()
+    pc_policy = cast(PCActorCritic, policy)
     with autocast_context:
-        predicted_action = policy.act_inference(batch.actor_obs)
-        predicted_value = policy.evaluate(batch.critic_obs)
+        predicted_action = pc_policy.act_inference(batch.actor_obs)
+        predicted_value = pc_policy.evaluate(batch.critic_obs)
         actor_loss = (predicted_action - batch.actor_target).pow(2).mean()
         critic_loss = (predicted_value - batch.critic_target).pow(2).mean()
         loss = actor_loss + critic_loss
@@ -366,18 +382,18 @@ def _update_once(
     outputs = (predicted_action.detach(), predicted_value.detach())
     losses = (actor_loss.detach(), critic_loss.detach(), loss.detach())
     parameters = tuple(parameter.detach() for parameter in policy.parameters())
-    metrics: dict[str, object] = {
-        "actor_output": predicted_action.detach().cpu(),
-        "critic_value": predicted_value.detach().cpu(),
-        "actor_loss": float(actor_loss.detach()),
-        "critic_loss": float(critic_loss.detach()),
-        "outputs_finite": _all_finite(outputs),
-        "losses_finite": _all_finite(losses),
-        "gradients_finite": _all_finite(gradients),
-        "parameters_finite": _all_finite(parameters),
-        "autocast_enabled": autocast_enabled,
-        "duration_ms": duration_ms,
-    }
+    metrics = _UpdateMetrics(
+        actor_output=predicted_action.detach().cpu(),
+        critic_value=predicted_value.detach().cpu(),
+        actor_loss=float(actor_loss.detach()),
+        critic_loss=float(critic_loss.detach()),
+        outputs_finite=_all_finite(outputs),
+        losses_finite=_all_finite(losses),
+        gradients_finite=_all_finite(gradients),
+        parameters_finite=_all_finite(parameters),
+        autocast_enabled=autocast_enabled,
+        duration_ms=duration_ms,
+    )
     skipped = _grad_scaler_step_skipped(
         enabled=scaler.is_enabled(), scale_before=scale_before, scale_after=scale_after
     )
@@ -414,13 +430,17 @@ def run_precision_benchmark(
             )
     fp32_update = _flat_parameters(policy).detach().cpu() - original_parameters
     fp32_reference_finite = all(
-        bool(fp32_reference[name])
-        for name in ("outputs_finite", "losses_finite", "gradients_finite", "parameters_finite")
+        (
+            fp32_reference.outputs_finite,
+            fp32_reference.losses_finite,
+            fp32_reference.gradients_finite,
+            fp32_reference.parameters_finite,
+        )
     )
-    reference_actor_output = fp32_reference["actor_output"]
-    reference_critic_value = fp32_reference["critic_value"]
-    reference_actor_loss = float(fp32_reference["actor_loss"])
-    reference_critic_loss = float(fp32_reference["critic_loss"])
+    reference_actor_output = fp32_reference.actor_output
+    reference_critic_value = fp32_reference.critic_value
+    reference_actor_loss = fp32_reference.actor_loss
+    reference_critic_loss = fp32_reference.critic_loss
     policy.zero_grad(set_to_none=True)
     del fp32_optimizer, fp32_scaler, fp32_reference
     if device.type == "cuda":
@@ -440,7 +460,7 @@ def run_precision_benchmark(
     scaler_end = scaler_start
     scaler_skips = 0
     scaler_scale_history: list[float] = []
-    last_metrics: dict[str, object] | None = None
+    last_metrics: _UpdateMetrics | None = None
     precision_state: dict[str, object] | None = None
     mode_update = original_parameters.new_zeros(original_parameters.shape)
 
@@ -463,19 +483,21 @@ def run_precision_benchmark(
                 precision_state = _precision_state(
                     spec,
                     device,
-                    autocast_enabled=bool(metrics["autocast_enabled"]),
+                    autocast_enabled=metrics.autocast_enabled,
                     scaler_enabled=scaler.is_enabled(),
                     scaler_start=scaler_start,
                 )
                 if scaler_end is not None:
                     scaler_scale_history.append(scaler_end)
-                scaler_skips += int(skipped)
-                for key in checks:
-                    checks[key] = checks[key] and bool(metrics[key])
+                scaler_skips += 1 if skipped else 0
+                checks["outputs_finite"] &= metrics.outputs_finite
+                checks["losses_finite"] &= metrics.losses_finite
+                checks["gradients_finite"] &= metrics.gradients_finite
+                checks["parameters_finite"] &= metrics.parameters_finite
                 last_metrics = metrics
                 mode_update = _flat_parameters(policy).detach().cpu() - original_parameters
                 if run_index >= warmup:
-                    elapsed_ms.append(float(metrics["duration_ms"]))
+                    elapsed_ms.append(metrics.duration_ms)
                 if device.type == "cuda":
                     peak_allocated = max(
                         peak_allocated,
@@ -488,12 +510,8 @@ def run_precision_benchmark(
     if last_metrics is None or precision_state is None:
         raise RuntimeError("precision benchmark produced no update metrics")
     update_cosine = _update_direction_cosine(mode_update, fp32_update)
-    actor_output_difference = _max_abs_difference(
-        last_metrics["actor_output"], reference_actor_output
-    )
-    critic_value_difference = _max_abs_difference(
-        last_metrics["critic_value"], reference_critic_value
-    )
+    actor_output_difference = _max_abs_difference(last_metrics.actor_output, reference_actor_output)
+    critic_value_difference = _max_abs_difference(last_metrics.critic_value, reference_critic_value)
     numeric_checks: dict[str, object] = {
         **checks,
         "fp32_reference_finite": fp32_reference_finite,
@@ -516,14 +534,10 @@ def run_precision_benchmark(
         "peak_reserved_mib": peak_reserved,
         "finite": finite,
         "numeric_checks": numeric_checks,
-        "actor_loss": float(last_metrics["actor_loss"]),
-        "critic_loss": float(last_metrics["critic_loss"]),
-        "actor_loss_abs_diff_vs_fp32": abs(
-            float(last_metrics["actor_loss"]) - reference_actor_loss
-        ),
-        "critic_loss_abs_diff_vs_fp32": abs(
-            float(last_metrics["critic_loss"]) - reference_critic_loss
-        ),
+        "actor_loss": last_metrics.actor_loss,
+        "critic_loss": last_metrics.critic_loss,
+        "actor_loss_abs_diff_vs_fp32": abs(last_metrics.actor_loss - reference_actor_loss),
+        "critic_loss_abs_diff_vs_fp32": abs(last_metrics.critic_loss - reference_critic_loss),
         "actor_output_max_abs_diff_vs_fp32": actor_output_difference,
         "critic_value_max_abs_diff_vs_fp32": critic_value_difference,
         "update_direction_cosine_vs_fp32": update_cosine,
